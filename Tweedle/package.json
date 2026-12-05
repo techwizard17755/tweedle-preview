@@ -1,0 +1,12 @@
+{
+  "name": "tweedle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A real-time messaging service for the Scomputing suite.",
+  "scripts": {
+    "start": "node ../ScomputingAuth/server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

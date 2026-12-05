@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: tweedle
+    runtime: node
+    plan: free
+    autoDeploy: false
+    buildCommand: npm --prefix ScomputingAuth install --omit=dev
+    startCommand: node ScomputingAuth/server.js
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: NODE_ENV
+        value: production
+      - key: SCOMPUTING_AUTH_DATA_DIR
+        value: /tmp/tweedle-data
+      - key: SCOMPUTING_AUTH_ADMIN_EMAILS
+        sync: false

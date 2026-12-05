@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>Tweedle — your people, in sync</title>
+  <link rel="stylesheet" href="/tweedle/styles.css">
+  <script src="/tweedle/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/tweedle" aria-label="Tweedle home">
+        <span class="brand-mark">t</span><span>Tweedle</span><span class="brand-beta">EARLY ACCESS</span>
+      </a>
+      <label class="search-box">
+        <span aria-hidden="true">⌕</span>
+        <input id="chat-search" type="search" placeholder="Search anything" aria-label="Search conversations">
+        <kbd>⌘ K</kbd>
+      </label>
+      <div class="sidebar-scroll">
+        <div class="section-heading"><span>WORKSPACE</span><button class="icon-button" id="workspace-menu" aria-label="Workspace menu">•••</button></div>
+        <button class="workspace-card" id="workspace-switch"><span class="workspace-icon">S</span><span><strong>Scomputing</strong><small>Personal workspace</small></span><span class="chevron">⌄</span></button>
+        <div class="section-heading list-heading"><span>YOUR SPACES</span><button class="icon-button" id="add-space" aria-label="Create a space">＋</button></div>
+        <button class="space-link selected" data-view="messages"><span class="space-symbol">◈</span> Messages</button>
+        <button class="space-link" data-view="communities"><span class="space-symbol">▦</span> Communities</button>
+        <button class="space-link" data-view="saved"><span class="space-symbol">◇</span> Saved items</button>
+        <button class="space-link" data-view="activity"><span class="space-symbol">◷</span> Activity <span class="notification-dot"></span></button>
+
+        <div class="section-heading list-heading"><span>DIRECT MESSAGES</span><button class="icon-button" id="new-message" aria-label="New message">＋</button></div>
+        <div id="conversation-list" class="conversation-list"></div>
+        <div class="section-heading list-heading channel-title"><span>YOUR COMMUNITIES</span><button class="icon-button" id="new-community" aria-label="Create a community">＋</button></div>
+        <div id="community-list"></div>
+      </div>
+      <div class="sidebar-footer">
+        <div class="profile-avatar" id="profile-avatar">t<span class="online-indicator"></span></div>
+        <div class="profile-copy"><strong>Scomputing ID</strong><small>Connected</small></div>
+        <button class="icon-button" id="profile-menu" aria-label="Profile and settings">⚙</button>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="mobile-menu" aria-label="Open menu">☰</button>
+        <div class="breadcrumb"><span>Scomputing</span><span class="slash">/</span><strong id="breadcrumb-current">Messages</strong></div>
+        <div class="topbar-actions">
+          <span class="connection-status"><i></i> Connecting…</span>
+          <button class="icon-button" id="theme-button" aria-label="Change theme" title="Change theme">◐</button>
+          <button class="avatar-stack" id="team-button" aria-label="Conversation members"><span>—</span></button>
+          <button class="sso-button" id="sso-button">Scomputing ID <span>↗</span></button>
+        </div>
+      </header>
+
+      <section class="conversation-view">
+        <div class="conversation-header">
+          <div class="conversation-heading">
+            <div class="conversation-avatar" id="active-avatar">t</div>
+            <div><h1 id="active-name">Your conversations</h1><p id="active-subtitle">Connect to send and receive messages</p></div>
+          </div>
+          <div class="conversation-tools">
+            <button class="tool-button" id="voice-call" title="Start a voice call"><span>♧</span><span class="tool-label">Call</span></button>
+            <button class="tool-button" id="video-call" title="Start a video call"><span>▣</span><span class="tool-label">Video</span></button>
+            <span class="tool-divider"></span>
+            <button class="icon-button" id="conversation-search" title="Search this conversation" aria-label="Search this conversation">⌕</button>
+            <button class="icon-button" id="details-toggle" title="Conversation details" aria-label="Conversation details">☷</button>
+          </div>
+        </div>
+
+        <div class="message-area" id="message-area">
+          <div id="messages" class="messages"></div>
+        </div>
+
+        <form class="composer-wrap" id="composer-form">
+          <div class="replying-to hidden" id="replying-to"><span>Replying to <strong id="reply-name"></strong></span><button type="button" class="icon-button" id="cancel-reply" aria-label="Cancel reply">×</button></div>
+          <div class="composer">
+            <button type="button" class="composer-tool" id="attach-button" title="Attach a file" aria-label="Attach a file">＋</button>
+            <input id="attachment-input" type="file" hidden>
+            <textarea id="message-input" rows="1" placeholder="Message Maya…" aria-label="Write a message"></textarea>
+            <button type="button" class="composer-tool emoji-button" id="emoji-button" title="Add an emoji" aria-label="Add an emoji">☺</button>
+            <button type="submit" class="send-button" id="send-button" aria-label="Send message">↑</button>
+          </div>
+          <div class="composer-hint"><span><kbd>↵</kbd> to send <span class="hint-divider">·</span> <kbd>⇧ ↵</kbd> for a new line</span><span class="encryption-note" title="End-to-end encryption is not enabled">◈ Live sync · not end-to-end encrypted</span></div>
+        </form>
+      </section>
+
+      <aside class="details-panel" id="details-panel">
+        <div class="details-header"><h2>Conversation details</h2><button class="icon-button" id="close-details" aria-label="Close details">×</button></div>
+        <div class="detail-profile"><div class="detail-avatar" id="detail-avatar">t</div><h3 id="detail-name">Tweedle</h3><p id="detail-handle">Your Scomputing ID</p><button class="profile-action" id="view-profile">View profile</button><button class="profile-action hidden" id="invite-member">Invite member</button></div>
+        <div class="detail-section">
+          <div class="detail-title">ABOUT <button class="icon-button" id="edit-about" aria-label="Edit about section">✎</button></div>
+          <p id="about-copy">Your conversations and community details will appear here.</p>
+        </div>
+        <div class="detail-section">
+          <div class="detail-title">SHARED FILES <button class="text-action" id="view-files">View all</button></div>
+          <p>File sharing is not enabled yet.</p>
+        </div>
+        <div class="detail-section">
+          <div class="detail-title">PINNED MESSAGES <button class="text-action" id="view-pins">View all</button></div>
+          <p>Pinned messages are not enabled yet.</p>
+        </div>
+        <div class="privacy-card"><span>◈</span><p><strong>Privacy matters</strong><br>Messages are stored on the service and are not end-to-end encrypted. Do not send sensitive information.</p></div>
+      </aside>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="presentation">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="icon-button modal-close" id="modal-close" aria-label="Close dialog">×</button>
+      <span class="modal-mark">✳</span><h2 id="modal-title"></h2><p id="modal-copy"></p><div id="modal-actions"></div>
+    </section>
+  </div>
+</body>
+</html>

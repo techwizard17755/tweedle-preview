@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>Scomputing ID — Manage Scoin</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <main class="admin-page">
+    <header class="admin-header"><a class="brand" href="/"><span class="brand-mark">S</span><span>Scomputing ID</span></a><div><a href="/account">Account</a><button id="signout-button" type="button">Sign out</button></div></header>
+    <section class="page-intro"><span class="eyebrow">OWNER MANAGEMENT</span><h1>Scoin &amp; access</h1><p>Codes are shown once when created. Gifts, redemptions, and catalog changes are recorded in the audit log.</p></section>
+    <p class="feedback" id="admin-feedback" role="status" aria-live="polite"></p>
+    <section class="summary-grid" id="summary-grid"></section>
+    <div class="admin-grid">
+      <section class="admin-card"><h2>Issue Scoin codes</h2><p>Create one-time codes. The database stores only code hashes.</p>
+        <form id="codes-form" class="form-grid">
+          <label>Scoin per code<input name="amount" type="number" min="1" max="1000000" value="500" required></label>
+          <label>Number of codes<input name="count" type="number" min="1" max="100" value="1" required></label>
+          <label>Expiry in days <span>(optional)</span><input name="expiresInDays" type="number" min="1" max="3650" placeholder="Never expires"></label>
+          <button type="submit">Create secure code batch</button>
+        </form>
+        <div class="issued-codes" id="issued-codes" hidden><label for="issued-code-list">Copy these codes now — they will not be shown again.</label><textarea id="issued-code-list" readonly rows="5"></textarea><button type="button" id="copy-codes">Copy codes</button></div>
+      </section>
+      <section class="admin-card"><h2>Gift Scoin</h2><p>Only configured Scomputing administrators can grant balances.</p>
+        <form id="gift-form" class="form-grid">
+          <label>Recipient account email<input name="email" type="email" maxlength="254" required></label>
+          <label>Scoin amount<input name="amount" type="number" min="1" max="1000000" required></label>
+          <label>Reason<input name="note" maxlength="160" required placeholder="Launch thank-you"></label>
+          <button type="submit">Gift Scoin</button>
+        </form>
+      </section>
+    </div>
+    <section class="admin-card catalog-card"><h2>Store catalog</h2><p>Prices are Scoin only; no real-money checkout or cash value is configured.</p><div id="product-list" class="product-list"></div></section>
+    <section class="admin-card"><h2>Redeem codes</h2><p>Raw codes are never stored or shown again after creation.</p><div class="table-wrap"><table><thead><tr><th>Code record</th><th>Grant</th><th>Expiry</th><th>Status</th></tr></thead><tbody id="code-list"></tbody></table></div></section>
+    <section class="admin-card"><div class="section-heading"><div><h2>Accounts</h2><p>Search by name or email to review wallet balances.</p></div><input id="user-search" type="search" placeholder="Search accounts"></div><div class="table-wrap"><table><thead><tr><th>Account</th><th>Created</th><th>Balance</th></tr></thead><tbody id="user-list"></tbody></table></div></section>
+    <section class="admin-card"><h2>Audit log</h2><p>Recent Scoin issuance, redemptions, gifts, and catalog edits.</p><div id="audit-list" class="audit-list"></div></section>
+    <footer>Owner-only tools · Scoin is non-cash app credit · User-to-user transfers are disabled</footer>
+  </main>
+</body>
+</html>

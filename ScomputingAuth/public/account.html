@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131b">
+  <title>My account — Scomputing ID</title>
+  <link rel="stylesheet" href="/account.css">
+  <script src="/account.js" defer></script>
+</head>
+<body>
+  <main class="account-page">
+    <header class="account-header">
+      <a class="brand" href="/"><span class="brand-mark">S</span><span>Scomputing ID</span></a>
+      <div class="account-user"><span id="account-email">Loading account…</span><a id="manage-link" href="/admin" hidden>Manage</a><button id="signout-button" type="button">Sign out</button></div>
+    </header>
+    <section class="page-intro"><span class="eyebrow">YOUR ACCOUNT</span><h1>Wallet &amp; access</h1><p>Use Scoin to redeem access passes and digital items.</p></section>
+    <section class="balance-card">
+      <div><span class="eyebrow">AVAILABLE BALANCE</span><strong><span id="coin-balance">—</span> <small>Scoin</small></strong><p>Scoin is in-app credit. It cannot be cashed out or transferred to another user.</p></div>
+      <form id="redeem-form" class="redeem-form"><label for="redeem-code">Have a Scoin code?</label><div><input id="redeem-code" maxlength="64" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX" required><button type="submit">Redeem</button></div></form>
+    </section>
+    <p class="feedback" id="account-feedback" role="status" aria-live="polite"></p>
+    <section class="content-section"><div class="section-title"><div><h2>Available with Scoin</h2><p>No real-money top-ups are enabled yet.</p></div></div><div class="store-grid" id="store-grid"></div></section>
+    <section class="content-section"><div class="section-title"><div><h2>Your access</h2><p>Fixed-duration passes and permanent items.</p></div></div><div class="entitlement-list" id="entitlement-list"></div></section>
+    <section class="content-section"><div class="section-title"><div><h2>Wallet history</h2><p>Recent credits and purchases.</p></div></div><div class="ledger-list" id="ledger-list"></div></section>
+    <footer>Promotional Scoin only · Real-money purchases are not available in this build.</footer>
+  </main>
+</body>
+</html>
