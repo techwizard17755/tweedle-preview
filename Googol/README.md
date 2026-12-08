@@ -31,7 +31,7 @@ The build produces a Windows installer named `Brome-Setup-<version>.exe` in `dis
 
 Packaged builds use `electron-updater` and the GitHub Releases provider configured in `package.json` (`techwizard17755/tweedle-preview`). The Settings panel can check for updates; available releases download in the background and install when the user restarts Brome. Development builds report that updates require a packaged release.
 
-The repository is public. To publish a release, increment the version in `package.json`, commit the change, and push a tag named `brome-v<version>` (for example, `brome-v0.1.1`). The Windows release workflow runs the tests, builds the installer, and publishes the installer, `.blockmap`, and `latest.yml` to a **published GitHub Release**. Users can download the installer from that release or update an installed Brome through the app without reinstalling. Never commit a publishing token or secret.
+The repository is public. To publish a release, increment the version in `package.json`, commit the change, and push a tag named `brome-v<version>` (for example, `brome-v0.1.2`). The Windows release workflow runs the tests, builds the installer, and publishes the installer, `.blockmap`, and `latest.yml` to a **published GitHub Release**. Users can download the installer from that release or update an installed Brome through the app without reinstalling. Never commit a publishing token or secret.
 
 ## Project phases
 
