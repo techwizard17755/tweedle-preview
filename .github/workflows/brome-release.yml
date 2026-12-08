@@ -1,0 +1,44 @@
+name: Brome Windows release
+
+on:
+  push:
+    tags:
+      - "brome-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Googol/package-lock.json
+
+      - name: Install dependencies
+        working-directory: Googol
+        run: npm ci
+
+      - name: Run tests
+        working-directory: Googol
+        run: npm test
+
+      - name: Build Brome installer
+        working-directory: Googol
+        run: npm run build
+
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Brome ${{ github.ref_name }}
+          files: |
+            Googol/dist/Brome-Setup-*.exe
+            Googol/dist/Brome-Setup-*.exe.blockmap
+            Googol/dist/latest.yml

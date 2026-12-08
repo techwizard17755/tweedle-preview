@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:;">
+    <title>Brome</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="browser-chrome">
+      <div class="tab-row" id="tab-row">
+        <div class="brand-mark" aria-label="Brome browser">
+          <img class="brand-icon" src="brome-logo.svg" alt="">
+          <span class="brand-name">Brome</span>
+        </div>
+        <div class="tabs" id="tabs"></div>
+        <button class="new-tab" id="new-tab" aria-label="New tab" title="New tab">+</button>
+      </div>
+      <div class="toolbar">
+        <div class="navigation">
+          <button id="back" class="icon-button" title="Back" aria-label="Back">‹</button>
+          <button id="forward" class="icon-button" title="Forward" aria-label="Forward">›</button>
+          <button id="reload" class="icon-button" title="Reload" aria-label="Reload">↻</button>
+          <button id="home" class="icon-button" title="Home" aria-label="Home">⌂</button>
+        </div>
+        <form class="address-form" id="address-form">
+          <span class="security-icon" aria-hidden="true">⌕</span>
+          <input id="address" type="text" spellcheck="false" autocomplete="off" aria-label="Search or enter address" placeholder="Search or enter address">
+          <button id="bookmark" type="button" class="bookmark-toggle" title="Bookmark this page" aria-label="Bookmark this page">☆</button>
+        </form>
+        <div class="toolbar-actions">
+          <button id="history" class="toolbar-action" title="History" aria-label="History">◷</button>
+          <button id="downloads" class="toolbar-action" title="Downloads" aria-label="Downloads">↓</button>
+          <button id="settings" class="toolbar-action settings-button" title="Settings" aria-label="Settings">⋮</button>
+        </div>
+      </div>
+      <nav class="bookmarks-bar" id="bookmarks-bar" aria-label="Bookmarks">
+        <span class="bar-label">Bookmarks</span>
+        <div id="bookmarks" class="bookmarks"></div>
+      </nav>
+    </header>
+
+    <main id="page-area" aria-label="Web page"></main>
+    <aside id="panel" class="panel hidden" aria-live="polite"></aside>
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>
