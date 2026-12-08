@@ -1,0 +1,38 @@
+name: Deploy Brome remote interface
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Googol/src/renderer/**"
+      - ".github/workflows/brome-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Brome interface
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: Googol/src/renderer
+      - name: Deploy interface
+        id: deployment
+        uses: actions/deploy-pages@v4

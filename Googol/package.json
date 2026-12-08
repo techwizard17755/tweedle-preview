@@ -1,6 +1,6 @@
 {
   "name": "brome-browser",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Brome desktop browser with the independent Googol search project",
   "main": "src/main.js",
   "author": "Brome",

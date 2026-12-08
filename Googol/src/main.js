@@ -1,13 +1,17 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, dialog } = require('electron');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
 const { autoUpdater } = require('electron-updater');
 const { normalizeNavigation, buildGoogolUrl } = require('./navigation');
 const { serializeTabUrl, restoreSession, restoreTabUrl } = require('./session-state');
 const { resolveBrowserShortcut } = require('./browser-shortcuts');
+const { REMOTE_UI_URL, isTrustedUiUrl } = require('./remote-ui');
 
 const CHROME_HEIGHT = 132;
 const DEFAULT_HOME = 'brome://home';
+const LOCAL_UI_PATH = path.join(__dirname, 'renderer', 'index.html');
+const LOCAL_UI_URL = pathToFileURL(LOCAL_UI_PATH).href;
 const STORE_PATH = path.join(app.getPath('userData'), 'browser-data.json');
 
 try {
@@ -27,6 +31,8 @@ let tabs = [];
 let store = { bookmarks: [], history: [], downloads: [], openTabs: [], activeTabIndex: 0 };
 let updateState = { status: 'idle', message: 'Updates are available in packaged builds.' };
 let restoringTabs = false;
+let browserUiInitialized = false;
+let remoteUiFallbackMessage = '';
 const recentlyClosedTabs = [];
 
 function readStore() {
@@ -61,6 +67,15 @@ function saveStore() {
 
 function sendToRenderer(channel, payload) {
   if (window && !window.isDestroyed()) window.webContents.send(channel, payload);
+}
+
+function handleUi(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!window || event.sender !== window.webContents || !isTrustedUiUrl(event.senderFrame?.url, LOCAL_UI_URL)) {
+      throw new Error('Rejected a request from an untrusted Brome interface.');
+    }
+    return handler(event, ...args);
+  });
 }
 
 function displayTitle(tab) {
@@ -335,43 +350,81 @@ function createWindow() {
       sandbox: true
     }
   });
-  window.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!isTrustedUiUrl(url, LOCAL_UI_URL)) event.preventDefault();
+  });
+  window.webContents.on('will-redirect', (event, url) => {
+    if (!isTrustedUiUrl(url, LOCAL_UI_URL)) event.preventDefault();
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url) && !isTrustedUiUrl(url, LOCAL_UI_URL)) {
+      shell.openExternal(url).catch(error => console.error('Unable to open external link:', error));
+    }
+    return { action: 'deny' };
+  });
   window.on('resize', updateViewBounds);
   window.on('closed', () => { window = null; });
   window.webContents.on('did-finish-load', () => {
+    if (browserUiInitialized) {
+      publishSnapshot();
+      return;
+    }
+    browserUiInitialized = true;
     const session = restoreSession(store.openTabs, store.activeTabIndex, googolUrl);
     restoringTabs = true;
-    for (const url of session.tabs) createTab(url, false);
-    restoringTabs = false;
+    try {
+      for (const url of session.tabs) createTab(url, false);
+    } finally {
+      restoringTabs = false;
+    }
     activeTabId = tabs[session.activeTabIndex].id;
     updateViewBounds();
     persistTabs();
     publishSnapshot();
+    if (remoteUiFallbackMessage) sendToRenderer('browser:error', remoteUiFallbackMessage);
     setupUpdater();
+  });
+  loadBrowserUi().catch(error => {
+    console.error('Unable to load Brome interface:', error);
+    dialog.showErrorBox('Brome could not start', `Unable to load the browser interface: ${error.message}`);
+    app.quit();
   });
 }
 
-ipcMain.handle('browser:get-state', () => getSnapshot());
-ipcMain.handle('browser:navigate', (_event, input) => {
+async function loadBrowserUi() {
+  try {
+    const response = await fetch(REMOTE_UI_URL, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) throw new Error(`Remote interface returned HTTP ${response.status}.`);
+    if (!isTrustedUiUrl(response.url, LOCAL_UI_URL)) throw new Error('Remote interface redirected outside its trusted location.');
+    await window.loadURL(REMOTE_UI_URL);
+  } catch (error) {
+    remoteUiFallbackMessage = `Using the bundled Brome interface because the remote version could not be loaded: ${error.message}`;
+    console.error(remoteUiFallbackMessage);
+    await window.loadFile(LOCAL_UI_PATH);
+  }
+}
+
+handleUi('browser:get-state', () => getSnapshot());
+handleUi('browser:navigate', (_event, input) => {
   const tab = activeTab();
   if (tab) navigateTab(tab, input);
 });
-ipcMain.handle('browser:new-tab', (_event, input) => createTab(input || DEFAULT_HOME));
-ipcMain.handle('browser:select-tab', (_event, id) => {
+handleUi('browser:new-tab', (_event, input) => createTab(input || DEFAULT_HOME));
+handleUi('browser:select-tab', (_event, id) => {
   selectTab(id);
 });
-ipcMain.handle('browser:close-tab', (_event, id) => {
+handleUi('browser:close-tab', (_event, id) => {
   closeTab(id);
 });
-ipcMain.handle('browser:reopen-last-tab', () => reopenLastClosedTab());
-ipcMain.handle('browser:back', () => activeTab()?.view.webContents.navigationHistory.goBack());
-ipcMain.handle('browser:forward', () => activeTab()?.view.webContents.navigationHistory.goForward());
-ipcMain.handle('browser:reload', () => activeTab()?.view.webContents.reload());
-ipcMain.handle('browser:home', () => {
+handleUi('browser:reopen-last-tab', () => reopenLastClosedTab());
+handleUi('browser:back', () => activeTab()?.view.webContents.navigationHistory.goBack());
+handleUi('browser:forward', () => activeTab()?.view.webContents.navigationHistory.goForward());
+handleUi('browser:reload', () => activeTab()?.view.webContents.reload());
+handleUi('browser:home', () => {
   const tab = activeTab();
   if (tab) navigateTab(tab, DEFAULT_HOME);
 });
-ipcMain.handle('browser:add-bookmark', () => {
+handleUi('browser:add-bookmark', () => {
   const tab = activeTab();
   if (!tab || !/^https?:/i.test(tab.url)) return;
   if (!store.bookmarks.some(bookmark => bookmark.url === tab.url)) {
@@ -380,22 +433,22 @@ ipcMain.handle('browser:add-bookmark', () => {
   }
   publishSnapshot();
 });
-ipcMain.handle('browser:remove-bookmark', (_event, url) => {
+handleUi('browser:remove-bookmark', (_event, url) => {
   store.bookmarks = store.bookmarks.filter(bookmark => bookmark.url !== url);
   saveStore();
   publishSnapshot();
 });
-ipcMain.handle('browser:open-url', (_event, url) => {
+handleUi('browser:open-url', (_event, url) => {
   const tab = activeTab();
   if (tab) navigateTab(tab, url);
 });
-ipcMain.handle('browser:clear-history', () => {
+handleUi('browser:clear-history', () => {
   store.history = [];
   saveStore();
   publishSnapshot();
 });
-ipcMain.handle('browser:open-downloads-folder', () => shell.openPath(app.getPath('downloads')));
-ipcMain.handle('browser:check-updates', async () => {
+handleUi('browser:open-downloads-folder', () => shell.openPath(app.getPath('downloads')));
+handleUi('browser:check-updates', async () => {
   if (!app.isPackaged) {
     setUpdateState('development', 'Remote updates are available after Brome is packaged and published.');
     return;
@@ -406,8 +459,8 @@ ipcMain.handle('browser:check-updates', async () => {
     setUpdateState('error', `Update check failed: ${error.message}`);
   }
 });
-ipcMain.handle('browser:restart-to-update', () => autoUpdater.quitAndInstall());
-ipcMain.handle('browser:quit', () => app.quit());
+handleUi('browser:restart-to-update', () => autoUpdater.quitAndInstall());
+handleUi('browser:quit', () => app.quit());
 
 async function startApplication() {
   readStore();

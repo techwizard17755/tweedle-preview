@@ -65,6 +65,12 @@ Brome also restores your open tabs on the next launch and supports `Ctrl+L` (add
 
 To run Googol as a separate website instead, use `npm run googol`; this starts the web service at `http://127.0.0.1:8787`. Set `GOOGOL_URL` to a hosted Googol URL only if you want Brome to use that service instead of its built-in local one. Do not run two crawlers against the same SQLite database simultaneously.
 
+### Remote Brome interface
+
+The desktop shell loads the Brome interface from `https://techwizard17755.github.io/tweedle-preview/` and falls back to its bundled interface when the remote site is unavailable. Changes to `Googol/src/renderer/` are deployed by the GitHub Pages workflow, so interface styling and behavior can update without reinstalling. The remote interface is restricted to that trusted HTTPS origin before receiving the desktop API bridge.
+
+This only updates the interface. Browser and Googol backend changes—including crawler and ranking logic—still require a Brome software update. Googol's crawler and SQLite index continue running locally; GitHub Pages does not host search data.
+
 Build the Windows installer with `npm run build`. It creates a `Brome.exe` application and an installer named `Brome-Setup-<version>.exe`. Published GitHub Releases include the updater metadata, allowing installed copies to update on restart without reinstalling.
 
 ## Release updates
