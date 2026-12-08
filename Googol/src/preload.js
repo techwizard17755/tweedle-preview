@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('brome', {
   getState: () => ipcRenderer.invoke('browser:get-state'),
   navigate: input => ipcRenderer.invoke('browser:navigate', input),
   newTab: input => ipcRenderer.invoke('browser:new-tab', input),
+  reopenLastTab: () => ipcRenderer.invoke('browser:reopen-last-tab'),
   selectTab: id => ipcRenderer.invoke('browser:select-tab', id),
   closeTab: id => ipcRenderer.invoke('browser:close-tab', id),
   back: () => ipcRenderer.invoke('browser:back'),
@@ -27,5 +28,10 @@ contextBridge.exposeInMainWorld('brome', {
     const listener = (_event, message) => callback(message);
     ipcRenderer.on('browser:error', listener);
     return () => ipcRenderer.removeListener('browser:error', listener);
+  },
+  onCommand: callback => {
+    const listener = (_event, command) => callback(command);
+    ipcRenderer.on('browser:command', listener);
+    return () => ipcRenderer.removeListener('browser:command', listener);
   }
 });

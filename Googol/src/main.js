@@ -1,19 +1,33 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, session, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, shell, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { autoUpdater } = require('electron-updater');
-const { normalizeNavigation } = require('./navigation');
+const { normalizeNavigation, buildGoogolUrl } = require('./navigation');
+const { serializeTabUrl, restoreSession, restoreTabUrl } = require('./session-state');
+const { resolveBrowserShortcut } = require('./browser-shortcuts');
 
 const CHROME_HEIGHT = 132;
 const DEFAULT_HOME = 'brome://home';
 const STORE_PATH = path.join(app.getPath('userData'), 'browser-data.json');
 
+try {
+  process.loadEnvFile(path.join(__dirname, '..', '.env'));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
+
+let googolUrl = process.env.GOOGOL_URL ? buildGoogolUrl(process.env.GOOGOL_URL) : null;
+let googolService;
+let googolShutdownStarted = false;
+
 let window;
 let activeTabId = null;
 let nextTabId = 1;
 let tabs = [];
-let store = { bookmarks: [], history: [], downloads: [] };
+let store = { bookmarks: [], history: [], downloads: [], openTabs: [], activeTabIndex: 0 };
 let updateState = { status: 'idle', message: 'Updates are available in packaged builds.' };
+let restoringTabs = false;
+const recentlyClosedTabs = [];
 
 function readStore() {
   try {
@@ -22,7 +36,9 @@ function readStore() {
       store = {
         bookmarks: Array.isArray(saved.bookmarks) ? saved.bookmarks : [],
         history: Array.isArray(saved.history) ? saved.history : [],
-        downloads: Array.isArray(saved.downloads) ? saved.downloads : []
+        downloads: Array.isArray(saved.downloads) ? saved.downloads : [],
+        openTabs: Array.isArray(saved.openTabs) ? saved.openTabs.filter(url => typeof url === 'string').slice(0, 100) : [],
+        activeTabIndex: Number.isInteger(saved.activeTabIndex) ? Math.max(0, saved.activeTabIndex) : 0
       };
     }
   } catch (error) {
@@ -77,39 +93,31 @@ function publishSnapshot() {
   sendToRenderer('browser:state', getSnapshot());
 }
 
-function internalPage(query = '') {
-  const escapedQuery = query.replace(/[&<>"']/g, character => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[character]);
-  const title = query ? `Searching Googol for “${escapedQuery}”` : 'Googol';
-  const content = query
-    ? `<p class="notice">Googol is being built. Search is not available yet, and no other search engine is used.</p><p class="query">“${escapedQuery}”</p>`
-    : '<p class="notice">An independent search index is planned. Googol will not show results until its own crawler and index are ready.</p>';
-
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>
-    *{box-sizing:border-box}body{margin:0;background:#fff;color:#202124;font:16px Arial,sans-serif;display:grid;min-height:100vh;place-items:center}
-    main{text-align:center;width:min(620px,90vw);padding-bottom:10vh}.brand{font-size:64px;font-weight:600;letter-spacing:-5px;color:#4285f4}.brand span:nth-child(2){color:#ea4335}.brand span:nth-child(3){color:#fbbc05}.brand span:nth-child(4){color:#34a853}
-    .search{margin:30px auto 18px;border:1px solid #dfe1e5;border-radius:28px;padding:14px 20px;box-shadow:0 1px 5px #20212420;color:#5f6368;text-align:left}.notice{font-size:14px;color:#5f6368;line-height:1.6}.query{font-weight:600}
-    small{display:block;color:#9aa0a6;margin-top:45px}
-  </style></head><body><main><div class="brand" aria-label="Googol"><span>G</span><span>o</span><span>o</span><span>g</span>ol</div><div class="search">${escapedQuery || 'Search Googol or enter a web address'}</div>${content}<small>Brome browser · Googol independent search</small></main></body></html>`;
+function persistTabs() {
+  if (restoringTabs) return;
+  const savedTabs = tabs
+    .map(tab => ({ id: tab.id, url: serializeTabUrl(tab.url, googolUrl) }))
+    .filter(tab => tab.url);
+  store.openTabs = savedTabs.map(tab => tab.url);
+  const activeIndex = savedTabs.findIndex(tab => tab.id === activeTabId);
+  store.activeTabIndex = activeIndex < 0 ? 0 : activeIndex;
+  saveStore();
 }
 
 function navigateTab(tab, input) {
   const destination = normalizeNavigation(input);
-  if (destination.kind === 'url') {
-    tab.url = destination.url;
-    tab.title = destination.url;
-    tab.view.webContents.loadURL(destination.url).catch(error => {
-      if (!error.message.includes('ERR_ABORTED')) {
-        sendToRenderer('browser:error', `Unable to open ${destination.url}: ${error.message}`);
-      }
-    });
-  } else {
-    const query = destination.kind === 'search' ? destination.query : '';
-    tab.url = query ? `googol://search?q=${encodeURIComponent(query)}` : DEFAULT_HOME;
-    tab.title = query ? `Googol: ${query}` : 'New tab';
-    tab.view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(internalPage(query))}`);
-  }
+  const isSearch = destination.kind === 'search';
+  const url = destination.kind === 'url'
+    ? destination.url
+    : isSearch ? buildGoogolUrl(googolUrl, destination.query) : buildGoogolUrl(googolUrl);
+  tab.url = url;
+  tab.title = isSearch ? `Googol: ${destination.query}` : url;
+  persistTabs();
+  tab.view.webContents.loadURL(url).catch(error => {
+    if (!error.message.includes('ERR_ABORTED')) {
+      sendToRenderer('browser:error', `Unable to open ${url}: ${error.message}`);
+    }
+  });
   tab.loading = true;
   publishSnapshot();
 }
@@ -127,6 +135,7 @@ function createTab(input = DEFAULT_HOME, makeActive = true) {
   window.contentView.addChildView(view);
 
   const contents = view.webContents;
+  contents.on('before-input-event', (event, input) => handleBrowserShortcut(event, input, tab));
   contents.setWindowOpenHandler(({ url }) => {
     createTab(url, true);
     return { action: 'deny' };
@@ -146,12 +155,15 @@ function createTab(input = DEFAULT_HOME, makeActive = true) {
     if (/^https?:/i.test(url)) {
       store.history.unshift({ url, title: tab.title, visitedAt: new Date().toISOString() });
       store.history = store.history.slice(0, 1000);
-      saveStore();
     }
+    persistTabs();
     publishSnapshot();
   });
   contents.on('did-navigate-in-page', (_event, url) => {
-    if (/^https?:/i.test(url)) tab.url = url;
+    if (/^https?:/i.test(url)) {
+      tab.url = url;
+      persistTabs();
+    }
     publishSnapshot();
   });
   contents.on('did-start-loading', () => {
@@ -173,6 +185,91 @@ function createTab(input = DEFAULT_HOME, makeActive = true) {
   }
   navigateTab(tab, input);
   return tab;
+}
+
+function selectTab(id) {
+  if (!tabs.some(tab => tab.id === id)) return;
+  activeTabId = id;
+  updateViewBounds();
+  persistTabs();
+  publishSnapshot();
+}
+
+function closeTab(id) {
+  const index = tabs.findIndex(tab => tab.id === id);
+  if (index < 0) return;
+  const [tab] = tabs.splice(index, 1);
+  const lastUrl = serializeTabUrl(tab.url, googolUrl);
+  if (lastUrl) recentlyClosedTabs.unshift(lastUrl);
+  recentlyClosedTabs.splice(10);
+  window.contentView.removeChildView(tab.view);
+  tab.view.webContents.close();
+  if (!tabs.length) createTab(DEFAULT_HOME);
+  else if (activeTabId === id) {
+    activeTabId = tabs[Math.min(index, tabs.length - 1)].id;
+    updateViewBounds();
+  }
+  persistTabs();
+  publishSnapshot();
+}
+
+function reopenLastClosedTab() {
+  const savedUrl = recentlyClosedTabs.shift();
+  const url = restoreTabUrl(savedUrl, googolUrl);
+  if (url) createTab(url);
+}
+
+function selectAdjacentTab(direction) {
+  const currentIndex = tabs.findIndex(tab => tab.id === activeTabId);
+  if (currentIndex < 0 || tabs.length < 2) return;
+  const nextIndex = (currentIndex + direction + tabs.length) % tabs.length;
+  selectTab(tabs[nextIndex].id);
+}
+
+function handleBrowserShortcut(event, input, tab) {
+  const command = resolveBrowserShortcut(input);
+  if (!command) return;
+
+  event.preventDefault();
+  switch (command) {
+    case 'focus-address':
+    case 'history':
+    case 'downloads':
+    case 'settings':
+      sendToRenderer('browser:command', command);
+      break;
+    case 'new-tab':
+      createTab(DEFAULT_HOME);
+      break;
+    case 'reopen-tab':
+      reopenLastClosedTab();
+      break;
+    case 'close-tab':
+      closeTab(tab.id);
+      break;
+    case 'next-tab':
+      selectAdjacentTab(1);
+      break;
+    case 'previous-tab':
+      selectAdjacentTab(-1);
+      break;
+    case 'reload':
+      tab.view.webContents.reload();
+      break;
+    case 'bookmark':
+      if (/^https?:/i.test(tab.url) && !store.bookmarks.some(item => item.url === tab.url)) {
+        store.bookmarks.unshift({ title: tab.title, url: tab.url });
+        saveStore();
+        publishSnapshot();
+      }
+      break;
+    case 'back':
+      if (tab.view.webContents.navigationHistory.canGoBack()) tab.view.webContents.navigationHistory.goBack();
+      break;
+    case 'forward':
+      if (tab.view.webContents.navigationHistory.canGoForward()) tab.view.webContents.navigationHistory.goForward();
+      break;
+  }
 }
 
 function updateViewBounds() {
@@ -222,6 +319,7 @@ function createWindow() {
     height: 900,
     minWidth: 760,
     minHeight: 540,
+    icon: path.join(__dirname, 'renderer', 'brome.ico'),
     backgroundColor: '#f8f9fa',
     title: 'Brome',
     titleBarStyle: 'hidden',
@@ -241,7 +339,13 @@ function createWindow() {
   window.on('resize', updateViewBounds);
   window.on('closed', () => { window = null; });
   window.webContents.on('did-finish-load', () => {
-    createTab(DEFAULT_HOME);
+    const session = restoreSession(store.openTabs, store.activeTabIndex, googolUrl);
+    restoringTabs = true;
+    for (const url of session.tabs) createTab(url, false);
+    restoringTabs = false;
+    activeTabId = tabs[session.activeTabIndex].id;
+    updateViewBounds();
+    persistTabs();
     publishSnapshot();
     setupUpdater();
   });
@@ -254,25 +358,12 @@ ipcMain.handle('browser:navigate', (_event, input) => {
 });
 ipcMain.handle('browser:new-tab', (_event, input) => createTab(input || DEFAULT_HOME));
 ipcMain.handle('browser:select-tab', (_event, id) => {
-  if (tabs.some(tab => tab.id === id)) {
-    activeTabId = id;
-    updateViewBounds();
-    publishSnapshot();
-  }
+  selectTab(id);
 });
 ipcMain.handle('browser:close-tab', (_event, id) => {
-  const index = tabs.findIndex(tab => tab.id === id);
-  if (index < 0) return;
-  const [tab] = tabs.splice(index, 1);
-  window.contentView.removeChildView(tab.view);
-  tab.view.webContents.close();
-  if (!tabs.length) createTab(DEFAULT_HOME);
-  else if (activeTabId === id) {
-    activeTabId = tabs[Math.min(index, tabs.length - 1)].id;
-    updateViewBounds();
-  }
-  publishSnapshot();
+  closeTab(id);
 });
+ipcMain.handle('browser:reopen-last-tab', () => reopenLastClosedTab());
 ipcMain.handle('browser:back', () => activeTab()?.view.webContents.navigationHistory.goBack());
 ipcMain.handle('browser:forward', () => activeTab()?.view.webContents.navigationHistory.goForward());
 ipcMain.handle('browser:reload', () => activeTab()?.view.webContents.reload());
@@ -318,7 +409,7 @@ ipcMain.handle('browser:check-updates', async () => {
 ipcMain.handle('browser:restart-to-update', () => autoUpdater.quitAndInstall());
 ipcMain.handle('browser:quit', () => app.quit());
 
-app.whenReady().then(() => {
+async function startApplication() {
   readStore();
   session.defaultSession.on('will-download', (_event, item) => {
     const entry = {
@@ -341,14 +432,46 @@ app.whenReady().then(() => {
       publishSnapshot();
     });
   });
+  if (!googolUrl) {
+    process.env.GOOGOL_EMBEDDED = '1';
+    process.env.HOST = '127.0.0.1';
+    process.env.PORT = '0';
+    process.env.GOOGOL_DB_PATH = process.env.GOOGOL_DB_PATH
+      || path.join(app.getPath('userData'), 'Googol', 'googol.sqlite');
+    const servicePath = path.join(__dirname, '..', 'search', 'server.js');
+    googolService = require(servicePath);
+    const address = await googolService.ready;
+    if (!address || typeof address === 'string') {
+      throw new Error('Googol did not return a local server address.');
+    }
+    googolUrl = `http://127.0.0.1:${address.port}/`;
+  }
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+}
+
+app.whenReady().then(startApplication).catch(error => {
+  console.error('Unable to start Brome with Googol:', error);
+  dialog.showErrorBox('Brome could not start', `Googol could not be started: ${error.message}`);
+  app.quit();
 });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('before-quit', saveStore);
+app.on('before-quit', event => {
+  saveStore();
+  if (!googolService || googolShutdownStarted) return;
+  event.preventDefault();
+  googolShutdownStarted = true;
+  googolService.close().then(() => {
+    googolService = null;
+    app.quit();
+  }).catch(error => {
+    console.error('Unable to stop Googol cleanly:', error);
+    app.exit(1);
+  });
+});

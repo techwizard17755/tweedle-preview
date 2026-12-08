@@ -242,19 +242,63 @@ document.getElementById('downloads').addEventListener('click', showDownloads);
 document.getElementById('settings').addEventListener('click', showSettings);
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') hidePanel();
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {
+  const modifier = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (modifier && key === 'l') {
     event.preventDefault();
     elements.address.focus();
     elements.address.select();
   }
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 't') {
+  if (modifier && event.shiftKey && key === 't') {
+    event.preventDefault();
+    window.brome.reopenLastTab();
+  }
+  else if (modifier && key === 't') {
     event.preventDefault();
     window.brome.newTab();
   }
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'w') {
+  else if (modifier && key === 'w') {
     event.preventDefault();
     if (browserState.activeTabId !== null) window.brome.closeTab(browserState.activeTabId);
+  } else if (modifier && key === 'tab') {
+    event.preventDefault();
+    const index = browserState.tabs.findIndex(tab => tab.id === browserState.activeTabId);
+    if (index >= 0 && browserState.tabs.length > 1) {
+      const direction = event.shiftKey ? -1 : 1;
+      const next = (index + direction + browserState.tabs.length) % browserState.tabs.length;
+      window.brome.selectTab(browserState.tabs[next].id);
+    }
+  } else if ((modifier && key === 'r') || key === 'f5') {
+    event.preventDefault();
+    window.brome.reload();
+  } else if (modifier && key === 'd') {
+    event.preventDefault();
+    elements.bookmark.click();
+  } else if (modifier && key === 'h') {
+    event.preventDefault();
+    showHistory();
+  } else if (modifier && key === 'j') {
+    event.preventDefault();
+    showDownloads();
+  } else if (modifier && key === ',') {
+    event.preventDefault();
+    showSettings();
+  } else if (event.altKey && key === 'arrowleft') {
+    event.preventDefault();
+    window.brome.back();
+  } else if (event.altKey && key === 'arrowright') {
+    event.preventDefault();
+    window.brome.forward();
   }
+});
+
+window.brome.onCommand(command => {
+  if (command === 'focus-address') {
+    elements.address.focus();
+    elements.address.select();
+  } else if (command === 'history') showHistory();
+  else if (command === 'downloads') showDownloads();
+  else if (command === 'settings') showSettings();
 });
 
 window.brome.onState(renderState);

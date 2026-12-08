@@ -20,4 +20,20 @@ function normalizeNavigation(input) {
   return { kind: 'search', query: value };
 }
 
-module.exports = { normalizeNavigation };
+function buildGoogolUrl(baseUrl, query) {
+  let url;
+  try {
+    url = new URL(baseUrl);
+  } catch {
+    throw new Error('GOOGOL_URL must be an absolute HTTP or HTTPS URL.');
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('GOOGOL_URL must be an absolute HTTP or HTTPS URL without credentials.');
+  }
+  url.search = '';
+  url.hash = '';
+  if (query !== undefined) url.searchParams.set('q', query);
+  return url.href;
+}
+
+module.exports = { normalizeNavigation, buildGoogolUrl };

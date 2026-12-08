@@ -1,16 +1,21 @@
 {
   "name": "brome-browser",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Brome desktop browser with the independent Googol search project",
   "main": "src/main.js",
   "author": "Brome",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
+    "googol": "node search/server.js",
     "build": "electron-builder --win nsis --publish never",
     "test": "node --test"
   },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "dependencies": {
+    "cheerio": "^1.2.0",
     "electron-updater": "^6.3.9"
   },
   "devDependencies": {
@@ -26,9 +31,11 @@
     },
     "files": [
       "src/**/*",
+      "search/**/*",
       "package.json"
     ],
     "win": {
+      "icon": "src/renderer/brome.ico",
       "target": "nsis",
       "artifactName": "Brome-Setup-${version}.${ext}"
     },

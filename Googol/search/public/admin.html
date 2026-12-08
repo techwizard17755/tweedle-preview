@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f8fa">
+    <title>Googol crawler administration</title>
+    <link rel="stylesheet" href="/admin.css">
+  </head>
+  <body>
+    <header class="admin-topbar">
+      <a class="wordmark compact" href="/" aria-label="Googol home">
+        <img class="brand-symbol" src="/googol-mark.svg" alt="">
+        <span>Googol</span>
+      </a>
+      <span class="admin-title">Crawler administration</span>
+      <a href="/">Back to search</a>
+    </header>
+    <main class="admin-main">
+      <section id="auth-notice" class="auth-notice" hidden>
+        <h1>Administrator access</h1>
+        <p>This server requires its administrator token to manage crawling.</p>
+        <form id="token-form">
+          <label for="admin-token">Admin token</label>
+          <input id="admin-token" type="password" autocomplete="current-password" required>
+          <button type="submit">Continue</button>
+        </form>
+      </section>
+
+      <div id="dashboard" hidden>
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">GOOGOL SEARCH</p>
+            <h1>Index overview</h1>
+            <p class="subtitle">Crawler status, coverage and search activity.</p>
+          </div>
+          <span id="crawler-state" class="state-pill">Loading</span>
+        </div>
+
+        <section class="metrics" aria-label="Index metrics">
+          <article class="metric-card"><span>Discovered URLs</span><strong id="metric-discovered">—</strong></article>
+          <article class="metric-card"><span>Crawled pages</span><strong id="metric-crawled">—</strong></article>
+          <article class="metric-card"><span>Indexed pages</span><strong id="metric-indexed">—</strong></article>
+          <article class="metric-card"><span>Crawl errors</span><strong id="metric-failed">—</strong></article>
+          <article class="metric-card"><span>Duplicate pages</span><strong id="metric-duplicates">—</strong></article>
+          <article class="metric-card"><span>Waiting in queue</span><strong id="metric-pending">—</strong></article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel crawler-panel">
+            <div class="panel-heading">
+              <div><h2>Crawler</h2><p id="current-activity">No crawl activity.</p></div>
+              <span id="last-crawl" class="muted"></span>
+            </div>
+            <div class="controls">
+              <button id="start-crawl" class="primary">Start crawling</button>
+              <button id="pause-crawl">Pause</button>
+              <button id="resume-crawl">Resume</button>
+              <button id="stop-crawl" class="danger">Stop</button>
+              <button id="rebuild-index" class="subtle">Rebuild search index</button>
+            </div>
+            <p class="crawl-note">One page is fetched at a time. Googol identifies itself and obeys each website’s robots.txt and crawl-delay.</p>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Seed websites</h2><p>Starting points for independent discovery.</p></div></div>
+            <form id="seed-form" class="seed-form">
+              <input id="seed-url" type="url" placeholder="https://example.org" aria-label="Seed website URL" required>
+              <button class="primary" type="submit">Add seed</button>
+            </form>
+            <div id="seed-list" class="seed-list"></div>
+          </article>
+
+          <article class="panel growth-panel">
+            <div class="panel-heading"><div><h2>Index growth</h2><p>Pages indexed by crawl date.</p></div></div>
+            <div id="growth-chart" class="growth-chart"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading"><div><h2>Search activity</h2><p>Queries received by Googol.</p></div></div>
+            <div id="query-list" class="table-list"></div>
+          </article>
+
+          <article class="panel errors-panel">
+            <div class="panel-heading"><div><h2>Recent crawl errors</h2><p>Failed pages remain in the discovered URL set.</p></div></div>
+            <div id="error-list" class="table-list"></div>
+          </article>
+        </section>
+      </div>
+      <p id="notice" class="notice" role="status"></p>
+    </main>
+    <script src="/admin.js" defer></script>
+  </body>
+</html>

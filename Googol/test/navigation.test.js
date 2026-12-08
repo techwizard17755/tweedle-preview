@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeNavigation } = require('../src/navigation');
+const { normalizeNavigation, buildGoogolUrl } = require('../src/navigation');
 
 test('normalizes web addresses without changing their protocol', () => {
   assert.deepEqual(normalizeNavigation('https://example.com/a'), {
@@ -34,4 +34,17 @@ test('does not navigate to unsupported or malformed schemes', () => {
     kind: 'search',
     query: 'https://'
   });
+});
+
+test('builds Googol homepage and search URLs without retaining stale parameters', () => {
+  assert.equal(buildGoogolUrl('https://search.example/googol?old=value#results'), 'https://search.example/googol');
+  assert.equal(
+    buildGoogolUrl('http://127.0.0.1:8787/', 'independent search & discovery'),
+    'http://127.0.0.1:8787/?q=independent+search+%26+discovery'
+  );
+});
+
+test('rejects unsafe or invalid Googol service URLs', () => {
+  assert.throws(() => buildGoogolUrl('file:///tmp/search'), /absolute HTTP or HTTPS URL/);
+  assert.throws(() => buildGoogolUrl('https://user:pass@example.com'), /without credentials/);
 });

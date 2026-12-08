@@ -1,47 +1,72 @@
 # Brome + Googol
 
-Brome is an Electron desktop browser. Googol is the planned independent search engine built into it. This repository currently implements **Phase 1: the desktop browser shell**; Googol search results, crawling, indexing, backend services, and administration are not yet implemented. Until those systems are ready, searching from the address bar displays an explicit status page and never falls back to another search engine.
+Brome is a Windows desktop browser. Googol is its independent web-search project. This repository now includes a runnable Googol website, its own crawler, a SQLite full-text index, result ranking, and a crawl dashboard.
+
+Googol returns only pages it has crawled and indexed itself. It does not use or fall back to another search engine. A new database starts empty, so results appear only after you add seeds and run the crawler.
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+
+- Node.js 22.12 or newer
 - npm
-- Windows for the packaged `Brome.exe` / installer
+- Windows for building the Brome desktop installer
 
-## Develop
+## Run the Googol website
 
 ```powershell
 npm install
+Copy-Item .env.example .env
+npm run googol
+```
+
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787) for search or [http://127.0.0.1:8787/admin](http://127.0.0.1:8787/admin) for crawler administration. Add one or more public website seed URLs, then choose **Start crawling**. Crawling is opt-in. The crawler uses the honest `GoogolBot` user agent, checks robots.txt, honors crawl-delay, uses a one-request-at-a-time queue, and limits page size and crawl depth.
+
+The index is stored in `search/data/googol.sqlite` using Node's built-in SQLite and FTS5 full-text search. Keep this data directory on persistent storage when hosting the service; it is ignored by Git.
+
+### Configuration
+
+Copy `.env.example` to `.env`. Useful settings:
+
+- `PORT`: website port (default `8787`)
+- `HOST`: listener address (default `127.0.0.1`)
+- `GOOGOL_DB_PATH`: SQLite file path
+- `GOOGOL_SEEDS`: optional comma-separated initial seed URLs
+- `GOOGOL_CRAWL_DELAY_MS`: minimum per-site request delay, at least 1000 ms
+- `GOOGOL_MAX_PAGES_PER_RUN`: crawl budget for each start (default `100`)
+- `GOOGOL_MAX_PAGE_BYTES`: maximum downloaded response size
+- `GOOGOL_MAX_DEPTH`: link depth from each seed
+- `GOOGOL_RECRAWL_DAYS`: age before a page becomes eligible for scheduled recrawling
+
+The server binds to localhost by default. To expose it publicly, set `HOST=0.0.0.0`, configure a long random `GOOGOL_ADMIN_TOKEN`, use HTTPS at the hosting layer, and provide persistent disk storage for the SQLite database. The admin dashboard then requires that token. Do not commit `.env` or the admin token. No public Googol service is deployed by this repository yet.
+
+## Search behavior and current limits
+
+- Web, image, news, and video filters show only matching metadata extracted from Googol-crawled pages.
+- Search results are ranked using the local FTS5 index, title and heading matches, page quality, link counts, and freshness.
+- Suggestions use the local search history and Googol's own indexed page titles.
+- Pagination is computed from matching indexed pages. An empty index or no matches is shown clearly; no results are fabricated.
+- Search statistics and crawl status are stored locally. The crawler serializes requests and blocks non-public IP destinations.
+- This is an early, single-process search service, not a production-scale global index. Use a persistent host and monitor its disk and crawl queue before opening it to public traffic.
+
+Run tests with:
+
+```powershell
+npm test
+```
+
+## Run Brome
+
+```powershell
 npm start
 ```
 
-The browser shell includes multiple tabs, URL navigation, back/forward/reload/home, bookmarks, persistent browsing history, downloads, keyboard shortcuts, and a settings panel. Browser state is stored in Electron's user-data directory, not in the project folder.
+Brome starts its own local Googol search service automatically; there is no second terminal or separate install step. The service listens only on the local machine using an available port, and its index is saved in Brome's user-data folder so it persists between launches. The address bar sends search text to this index and opens web addresses directly. Searches never fall back to another provider.
 
-Run the navigation tests with `npm test`.
+Brome also restores your open tabs on the next launch and supports `Ctrl+L` (address bar), `Ctrl+T` (new tab), `Ctrl+Shift+T` (reopen closed tab), `Ctrl+Tab` (switch tabs), `Ctrl+W` (close tab), `Ctrl+R`/`F5` (reload), `Ctrl+D` (bookmark), `Ctrl+H` (history), and `Ctrl+J` (downloads).
 
-## Build for Windows
+To run Googol as a separate website instead, use `npm run googol`; this starts the web service at `http://127.0.0.1:8787`. Set `GOOGOL_URL` to a hosted Googol URL only if you want Brome to use that service instead of its built-in local one. Do not run two crawlers against the same SQLite database simultaneously.
 
-```powershell
-npm run build
-```
+Build the Windows installer with `npm run build`. It creates a `Brome.exe` application and an installer named `Brome-Setup-<version>.exe`. Published GitHub Releases include the updater metadata, allowing installed copies to update on restart without reinstalling.
 
-The build produces a Windows installer named `Brome-Setup-<version>.exe` in `dist`. The installed application executable is named **`Brome.exe`**. The installer creates Start Menu and desktop shortcuts.
+## Release updates
 
-## Remote updates
-
-Packaged builds use `electron-updater` and the GitHub Releases provider configured in `package.json` (`techwizard17755/tweedle-preview`). The Settings panel can check for updates; available releases download in the background and install when the user restarts Brome. Development builds report that updates require a packaged release.
-
-The repository is public. To publish a release, increment the version in `package.json`, commit the change, and push a tag named `brome-v<version>` (for example, `brome-v0.1.2`). The Windows release workflow runs the tests, builds the installer, and publishes the installer, `.blockmap`, and `latest.yml` to a **published GitHub Release**. Users can download the installer from that release or update an installed Brome through the app without reinstalling. Never commit a publishing token or secret.
-
-## Project phases
-
-1. **Browser shell:** implemented in this phase.
-2. Googol homepage and search results UI.
-3. Independent, robots-aware crawler.
-4. Persistent search index and database.
-5. Search and ranking over Googol's own index.
-6. Connect the browser to the Googol service.
-7. Search administration dashboard.
-8. End-to-end testing and hardening.
-
-No search index, crawler, server, or database is claimed to exist yet.
+The public repository is `techwizard17755/tweedle-preview`. To publish a Brome release, increment the version in `package.json`, commit, and push a tag named `brome-v<version>`. The Windows GitHub Actions workflow runs tests, builds the installer, and publishes the installer, block map, and `latest.yml` to a public release.

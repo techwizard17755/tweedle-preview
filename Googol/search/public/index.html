@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#ffffff">
+    <title>Googol — independent search</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark compact" href="/" aria-label="Googol home">
+        <img class="brand-symbol" src="/googol-mark.svg" alt="">
+        <span>Googol</span>
+      </a>
+      <a class="admin-link" href="/admin">Search admin</a>
+    </header>
+
+    <main>
+      <section id="home-view" class="home-view">
+        <div class="brand-lockup">
+          <div class="wordmark hero" aria-label="Googol">
+            <img class="brand-symbol" src="/googol-mark.svg" alt="">
+            <span>Googol</span>
+          </div>
+          <p>Search the web, independently.</p>
+        </div>
+        <form id="search-form" class="search-form home-search" autocomplete="off">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="query" type="search" maxlength="200" placeholder="Search Googol" aria-label="Search Googol" aria-controls="suggestions" aria-autocomplete="list">
+          <button class="voice-placeholder" type="submit" aria-label="Search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+          </button>
+          <div id="suggestions" class="suggestions" role="listbox" hidden></div>
+        </form>
+        <button id="search-button" class="search-button" type="submit" form="search-form">Search Googol</button>
+        <p id="index-status" class="index-status">Checking Googol's index…</p>
+        <p class="independence-note">Results come only from Googol's own crawler and index.</p>
+      </section>
+
+      <section id="results-view" class="results-view" hidden>
+        <div class="results-brand">
+          <a class="wordmark compact" href="/" aria-label="Googol home">
+            <img class="brand-symbol" src="/googol-mark.svg" alt="">
+            <span>Googol</span>
+          </a>
+          <form id="results-form" class="search-form results-search" autocomplete="off">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="results-query" type="search" maxlength="200" aria-label="Search Googol">
+            <button type="submit" class="submit-icon" aria-label="Search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+            </button>
+          </form>
+        </div>
+        <nav class="search-tabs" aria-label="Search categories">
+          <button data-type="web" class="search-tab active">All</button>
+          <button data-type="images" class="search-tab">Images</button>
+          <button data-type="news" class="search-tab">News</button>
+          <button data-type="videos" class="search-tab">Videos</button>
+        </nav>
+        <div class="results-layout">
+          <section class="results-column">
+            <p id="result-count" class="result-count"></p>
+            <div id="results" class="results-list" aria-live="polite"></div>
+            <nav id="pagination" class="pagination" aria-label="Search pages"></nav>
+          </section>
+          <aside class="side-note">
+            <strong>Independent by design</strong>
+            <p>Googol crawls and ranks pages itself. It never proxies results from another search engine.</p>
+            <a href="/admin">Help build the index →</a>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Googol independent search</span>
+      <span id="footer-count">Index status unavailable</span>
+      <a href="/admin">Crawler administration</a>
+    </footer>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
